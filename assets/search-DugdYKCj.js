@@ -1,0 +1,1 @@
+const n=e=>String(e??"").toLowerCase().replace(/[\u064B-\u0652\u0640]/g,"").replace(/[أإآٱ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/[٠-٩]/g,r=>String("٠١٢٣٤٥٦٧٨٩".indexOf(r))).replace(/\s+/g," ").trim();function i(e,...r){const t=n(e);if(!t)return!0;const a=r.map(n).join(" ");return t.split(" ").every(c=>a.includes(c))}export{i as m,n};

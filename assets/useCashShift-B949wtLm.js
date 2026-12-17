@@ -1,0 +1,1 @@
+import{u as o,aE as d,ar as u}from"./index-K_rtRWeC-nav2.js";function f(){const i=o(t=>t.session?.user.id),{data:s}=d(i),{data:a}=u();return{shift:s,methods:a,shiftIdFor:(t,e)=>a?.find(n=>n.id===t)?.is_cash&&s&&s.branch_id===e?s.id:null}}export{f as u};
