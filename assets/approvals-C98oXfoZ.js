@@ -1,0 +1,1 @@
+import{t as n,M as t}from"./index-Clc-gau6.js";const o=e=>!!e&&typeof e=="object"&&e.pending_approval===!0;function p(e){return o(e)?(n.info(`أُرسل للاعتماد (${e.request_no}): ${e.label} بقيمة ${t(e.amount)} تتجاوز الحد ${t(e.threshold)} — يُنفَّذ بعد موافقة شخص آخر`),!0):!1}export{p as h};

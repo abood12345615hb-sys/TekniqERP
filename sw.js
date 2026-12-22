@@ -2,7 +2,7 @@
  * - التنقل: الشبكة أولاً ثم آخر index.html محفوظ.
  * - ملفات /assets (أسماؤها تتغير مع كل نشر): من الذاكرة أولاً ثم الشبكة وتُحفظ.
  * - طلبات Supabase وأي نطاق آخر لا تمر من هنا إطلاقاً (البيانات يديرها التطبيق في IndexedDB). */
-const CACHE = 'tekniq-shell-v3'
+const CACHE = 'tekniq-shell-v4'
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/index.html', '/manifest.webmanifest']).catch(() => {})))
