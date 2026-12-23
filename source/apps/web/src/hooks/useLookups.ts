@@ -1,3 +1,4 @@
+import type { Activity } from '@/lib/edition'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { withCache } from '@/lib/offline'
@@ -108,7 +109,7 @@ export async function saveSetting(key: string, value: unknown) {
 
 // ── هوية الشركة (الاسم + الشعار) لشاشة الدخول: تُقرأ قبل تسجيل الدخول عبر دالة عامة، وتُخزَّن محلياً للظهور الفوري
 const BRANDING_KEY = 'hashim.branding'
-export interface Branding { name?: string; logo_url?: string | null; activity?: string; pos?: boolean }
+export interface Branding { name?: string; logo_url?: string | null; activity?: string; pos?: boolean; /** الأنشطة الظاهرة في شاشة الدخول */ activities?: { code: Activity; pos: boolean }[] }
 const cachedBranding = (): Branding | undefined => {
   try { return JSON.parse(localStorage.getItem(BRANDING_KEY) ?? 'null') ?? undefined } catch { return undefined }
 }
@@ -128,6 +129,18 @@ export const useBranding = () =>
       const b = (data ?? {}) as Branding
       saveBrandingCache(b)
       return b
+    },
+  })
+
+/** إعداد كل نشاط: ظاهر أم لا، والأقسام الموقوفة، وضوابط البيع */
+export type ActivityConf = Record<Activity, { on: boolean; off: string[]; rules: Record<string, boolean> }>
+export const useActivities = () =>
+  useQuery({
+    queryKey: ['activities'],
+    queryFn: async () => {
+      const { data, error } = await supabase.from('settings').select('value').eq('key', 'activities').is('branch_id', null).maybeSingle()
+      if (error) throw error
+      return (data?.value ?? null) as ActivityConf | null
     },
   })
 

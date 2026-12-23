@@ -12,7 +12,7 @@ create function t.login(k text) returns text language plpgsql as $$ begin perfor
 -- بيانات أولية
 insert into public.branches(code,name,type) values ('B1','مدرسة البنين','branch'),('B2','مدرسة البنات','branch');
 do $$ declare r record; u uuid; e uuid; begin
- for r in select * from (values ('admin','super_admin','B1'),('acc','fees_accountant','B1'),('aff','student_affairs','B1'),('aff2','student_affairs','B2'),('dep','academic_deputy','B1'),('tea','teacher','B1'),('tea2','teacher','B1')) v(k,role,br) loop
+ for r in select * from (values ('admin','super_admin','B1'),('acc','fees_accountant','B1'),('aff','student_affairs','B1'),('aff2','student_affairs','B2'),('dep','academic_deputy','B1'),('tea','teacher','B1'),('tea2','teacher','B1'),('boss','principal','B1')) v(k,role,br) loop
   insert into auth.users(email) values (r.k||'@x') returning id into u;
   insert into public.employees(full_name,branch_id) select 'موظف '||r.k, id from public.branches where code=r.br returning id into e;
   insert into public.profiles(id,username,full_name,role_id,branch_id,employee_id) select u, r.k, r.k, ro.id, b.id, e from public.roles ro, public.branches b where ro.code=r.role and b.code=r.br;
@@ -204,6 +204,41 @@ select t.err('ولا تحصيل رسوم والقسم موقوف', format('selec
 select t.login('g1'); select t.ok('البوابة موقوفة مع إيقاف المدارس', public.my_portal() is null and jsonb_array_length(public.portal_overview())=0); select t.login('admin');
 select public.fn_apply_activity('school');
 select t.ok('الرجوع إلى المدارس يعيد كل البيانات', (select count(*) from public.students)>0);
+-- ───── النشاط لكل جلسة دخول (patch_48) ─────
+reset role;
+create or replace function t.as_(k text, a text) returns void language plpgsql as $$ begin perform t.login(k); perform set_config('request.headers', case when a is null then '' else json_build_object('x-activity', a)::text end, false); end $$;
+grant usage on schema t to authenticated; grant execute on all functions in schema t to authenticated;
+set role authenticated;
+select t.login('admin'); select public.fn_apply_activity('all');
+select t.ok('شاشة الدخول ترى الأنشطة الثلاثة', jsonb_array_length(public.fn_public_branding()->'activities')=3);
+select t.as_('admin','school'); select t.ok('المدير في المدارس', public.current_activity()='school' and public.has_permission('students','view') and not public.has_permission('pos','view') and (select count(*) from public.students)>0);
+select t.as_('admin','food'); select t.ok('نفس المدير في الغذائية', public.current_activity()='food' and public.has_permission('pos','view') and not public.has_permission('students','view') and (select count(*) from public.students)=0);
+select t.ok('دخول النشاط يعيد أقسامه', public.fn_enter_activity('food')->>'code'='food' and jsonb_array_length(public.fn_enter_activity('food')->'allowed')=3);
+select t.as_('admin','xx'); select t.ok('نشاط مجهول يعود لآخر نشاط', public.current_activity()='food');
+select t.as_('tea','food'); select t.ok('المعلم لا يدخل الغذائية ولو أرسلها', public.current_activity()='school' and not public.has_permission('pos','view') and array_length(public.my_activities(),1)=1);
+select t.err('ورسالة واضحة له', $$select public.fn_enter_activity('food')$$, 'ACTIVITY_NOT_ALLOWED');
+select t.as_('g1','food'); select t.ok('ولي الأمر في المدارس فقط', public.current_activity()='school' and public.my_portal() is not null and jsonb_array_length(public.portal_overview())>0);
+select t.err('ولي الأمر لا يدخل الغذائية', $$select public.fn_enter_activity('food')$$, 'ACTIVITY_NOT_ALLOWED');
+select t.err('ولي الأمر لا يعدّل الأنشطة', $$select public.fn_save_activity('food',false)$$, 'FORBIDDEN');
+select t.err('ولا يقرأ جدول آخر نشاط', $$select * from public.user_last_activity$$, 'permission denied');
+select t.as_('boss','school');
+select t.err('مدير المدرسة لا يعدّل إعداد الأنشطة مباشرة', $$update public.settings set value = '{}' where key = 'activities'$$, 'FORBIDDEN');
+select t.err('ولا ينقل نفسه إلى نشاط آخر', $$update public.profiles set activity = 'food' where id = auth.uid()$$, 'CANNOT_EDIT_SELF');
+select t.err('ولا يعطي غيره نشاطاً ليس له', $$update public.profiles set activity = 'food' where id = t.g('user_tea')::uuid$$, 'FORBIDDEN');
+select t.ok('نشاط المعلم لم يتغير', (select activity from public.profiles where id = t.g('user_tea')::uuid)='school');
+select t.as_('admin','food'); select public.fn_save_activity('school',false);
+select t.ok('إخفاء المدارس من شاشة الدخول', jsonb_array_length(public.fn_public_branding()->'activities')=2);
+select t.as_('tea','school'); select t.ok('إخفاؤها يوقف حسابات المدارس', public.current_activity()='none' and not public.has_permission('students','view') and (select count(*) from public.students)=0);
+select t.err('ورسالته', $$select public.fn_enter_activity('school')$$, 'ACTIVITY_DISABLED');
+select t.as_('admin','food'); select public.fn_save_activity('general',false);
+select t.err('لا يُخفى آخر نشاط', $$select public.fn_save_activity('food',false)$$, 'ACTIVITY_LAST');
+select t.ok('الأساسي انتقل للنشاط الظاهر', (select value->>'code' from public.settings where key='activity' and branch_id is null)='food');
+select public.fn_save_activity('general',true); select public.fn_save_activity('school',true);
+reset role;
+select t.as_('admin','food'); select t.ok('ضوابط السعر في الغذائية', public.internal_setting_on('sales.block_below_cost') and public.internal_setting_on('inventory.block_expired'));
+select t.as_('admin','general'); select t.ok('ولا تنطبق في النظام العام', not public.internal_setting_on('sales.block_below_cost') and not public.internal_setting_on('inventory.block_expired'));
+select t.ok('كل حساب غير المدير له نشاط', not exists(select 1 from public.profiles p join public.roles r on r.id=p.role_id where r.code<>'super_admin' and p.activity is null));
+set role authenticated; select t.as_('admin',null); select public.fn_apply_activity('school'); select public.fn_enter_activity('school');
 reset role; set constraints all immediate;
 select t.ok('القيود متوازنة في النهاية', not exists(select 1 from public.journal_lines group by entry_id having sum(debit)<>sum(credit)));
 select t.ok('كل ذمم أولياء الأمور تطابق', not exists(select 1 from public.guardians g where (select coalesce(sum(debit-credit),0) from public.journal_lines where party_id=g.customer_id)<>(select coalesce(sum(net_amount-paid_amount),0) from public.student_fee_charges where guardian_id=g.id and status<>'cancelled')-coalesce((select sum(v.amount-coalesce((select sum(fp.amount) from public.fee_payments fp where fp.voucher_id=v.id),0)) from public.vouchers v where v.customer_id=g.customer_id and v.voucher_type='receipt' and not exists(select 1 from public.fee_receipt_reversals r where r.voucher_id=v.id)),0)));

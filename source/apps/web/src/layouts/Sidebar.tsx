@@ -6,6 +6,7 @@ import { navFor } from './nav.config'
 import { usePermission } from '@/hooks/usePermission'
 import { useCompany } from '@/hooks/useLookups'
 import { useAuth } from '@/store/auth.store'
+import { ActivitySwitch } from './ActivitySwitch'
 import { CompanyMark } from '@/components/shared/CompanyMark'
 
 export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -41,6 +42,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
           <button className="ms-2 rounded-lg p-1 lg:hidden" onClick={onClose} aria-label="إغلاق"><X className="h-5 w-5" /></button>
         </div>
 
+        <ActivitySwitch />
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
           {nav.map((g) => {
             const items = g.items.filter((i) => (i.module === '*' || can(i.module, i.action ?? 'view') || (i.alsoTeacher && role === 'teacher' && !profile?.disabled_modules?.includes(i.module))) && (!i.scope || seesAllBranches) && (!i.roles || i.roles.includes(role)))

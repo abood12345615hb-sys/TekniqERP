@@ -13,6 +13,7 @@ const L = (loader: () => Promise<any>, name = 'default') =>
 
 // الدخول
 const LoginPage = L(() => import('@/features/auth/pages/LoginPage'))
+const ActivityPage = L(() => import('@/features/auth/pages/ActivityPage'))
 const ForgotPasswordPage = L(() => import('@/features/auth/pages/ForgotPasswordPage'))
 const SetupPage = L(() => import('@/features/auth/pages/SetupPage'))
 // الرئيسية
@@ -158,7 +159,8 @@ function PortalGate() {
 
 const router = createBrowserRouter([
   { element: <AuthLayout />, children: [
-    { path: '/login', element: w(<LoginPage />) },
+    { path: '/login', element: w(<ActivityPage />) },
+    { path: '/login/:activity', element: w(<LoginPage />) },
     { path: '/forgot-password', element: w(<ForgotPasswordPage />) },
     { path: '/setup', element: w(<SetupPage />) },
   ] },

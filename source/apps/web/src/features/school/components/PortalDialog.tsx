@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
-import { USERS_FUNCTION } from '@/lib/edition'
+import { USERS_FUNCTION, chosenActivity } from '@/lib/edition'
 import { toast } from '@/store/toast.store'
 import { useRun } from '@/hooks/useRun'
 import { Modal } from '@/components/ui/Modal'
@@ -10,6 +10,7 @@ import { Field, Input } from '@/components/ui/Field'
 import { must } from '../data'
 
 const call = async (body: any) => {
+  await supabase.rpc('fn_enter_activity', { p_code: chosenActivity() })   // الدالة تعتمد آخر نشاط محفوظ في الخادم
   const { data, error } = await supabase.functions.invoke(USERS_FUNCTION, { body })
   if (error) { const m = await (error as any).context?.json?.().catch(() => null); return { data: null, error: { message: m?.error ?? 'تعذر الاتصال بدالة المستخدمين' } } }
   return { data, error: data?.error ? { message: data.error } : null }

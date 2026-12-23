@@ -1,7 +1,13 @@
-/** نظام واحد يتبدل حسب نشاط الجهة الذي يختاره مدير النظام من «الإعدادات ← النشاط» */
+/** نظام واحد يتبدل حسب النشاط المختار عند الدخول. الأنشطة الظاهرة وأقسامها من «الإعدادات ← الأنشطة» */
 export type Activity = 'general' | 'food' | 'school'
 export const ACTIVITY_NAME: Record<Activity, string> = { general: 'نظام عام', food: 'مواد غذائية', school: 'مدارس' }
+export const ACTIVITIES: Activity[] = ['general', 'food', 'school']
 export const asActivity = (v: unknown): Activity => (v === 'food' || v === 'school' ? v : 'general')
+
+/** النشاط المختار عند الدخول: يُحفظ في الجهاز ويُرسل مع كل طلب، والخادم يتحقق أنه مسموح لهذا الحساب */
+export const ACTIVITY_KEY = 'hashim.activity'
+export const chosenActivity = (): Activity | null => { try { const v = localStorage.getItem(ACTIVITY_KEY) as Activity; return ACTIVITIES.includes(v) ? v : null } catch { return null } }
+export const chooseActivity = (a: Activity) => { try { localStorage.setItem(ACTIVITY_KEY, a) } catch { /* تخزين معطل: الخادم يعتمد آخر نشاط */ } }
 
 export const BUCKET_ATTACHMENTS = 'attachments'
 export const BUCKET_IMAGES = 'product-images'

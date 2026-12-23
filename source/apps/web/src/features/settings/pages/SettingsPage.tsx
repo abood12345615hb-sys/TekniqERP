@@ -25,7 +25,7 @@ import { ActivityCard } from '../components/ActivityCard'
 import { FeaturesTab } from '../components/FeaturesTab'
 
 const TABS = [
-  { k: 'activity', l: 'النشاط', i: LayoutGrid },
+  { k: 'activity', l: 'الأنشطة', i: LayoutGrid },
   { k: 'company', l: 'بيانات الشركة', i: Building2 }, { k: 'invoice', l: 'الفواتير والطباعة', i: Printer }, { k: 'commission', l: 'العمولات', i: Calculator },
   { k: 'inventory', l: 'المخزون والبيع', i: Warehouse }, { k: 'taxes', l: 'الضرائب', i: FileText }, { k: 'payments', l: 'طرق الدفع', i: Coins },
   { k: 'units', l: 'الوحدات', i: Ruler }, { k: 'categories', l: 'التصنيفات', i: Tags }, { k: 'features', l: 'ميزات نقطة البيع', i: Warehouse }, { k: 'backup', l: 'النسخ الاحتياطي', i: Database }, { k: 'security', l: 'الأمان والخمول', i: ShieldCheck },

@@ -1,4 +1,5 @@
-import { USERS_FUNCTION, roleFits } from '@/lib/edition'
+import { ACTIVITIES, ACTIVITY_NAME, SCHOOL_ROLES, USERS_FUNCTION, roleFits, type Activity } from '@/lib/edition'
+import { useActivities } from '@/hooks/useLookups'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { KeyRound, Pencil, Plus, Power } from 'lucide-react'
@@ -36,7 +37,7 @@ export default function UsersPage() {
   const [pwFor, setPwFor] = useState<any | null>(null)
   const [pw, setPw] = useState('')
   const [busy, setBusy] = useState(false)
-  const empty = { id: '', username: '', password: '', full_name: '', phone: '', role_id: '', branch_id: '', employee_id: '' }
+  const empty = { id: '', username: '', password: '', full_name: '', phone: '', role_id: '', branch_id: '', employee_id: '', activity: '' }
   const [f, setF] = useState(empty)
 
   const { data, isLoading } = useQuery({
@@ -57,6 +58,16 @@ export default function UsersPage() {
     },
   })
 
+  const conf = useActivities().data
+  const shown = ACTIVITIES.filter((a) => conf?.[a]?.on)
+  /** غير مدير النظام لا يعطي إلا الأنشطة التي له، ولا يغيّر نشاط نفسه */
+  const mine = profile?.activities ?? []; const anyActivity = profile?.role.code === 'super_admin' || !profile?.home_activity
+  const codeOf = (id: string) => lk?.roles.find((r) => r.id === id)?.code ?? ''
+  /** الأدوار التي تناسب النشاط المختار، وبلا نشاط محدد: الأدوار المشتركة بين الأنشطة */
+  const fits = (code: string, a: string) => a ? roleFits(code, a as Activity, conf?.[a as Activity]?.off) : !SCHOOL_ROLES.includes(code)
+  const pickActivity = (a: string) => setF((s) => ({ ...s, activity: a, role_id: s.role_id && !fits(codeOf(s.role_id), a) ? '' : s.role_id }))
+  const isAdminRole = codeOf(f.role_id) === 'super_admin'
+
   const refresh = () => qc.invalidateQueries({ queryKey: ['users'] })
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }))
 
@@ -66,9 +77,11 @@ export default function UsersPage() {
     try {
       if (modal === 'create') {
         if (!f.username || f.password.length < 8) throw new Error('اسم المستخدم وكلمة مرور (8+ أحرف) مطلوبان')
-        await callManage({ action: 'create', username: f.username, password: f.password, full_name: f.full_name, role_id: f.role_id, branch_id: f.branch_id, employee_id: f.employee_id || null, phone: f.phone || null })
+        const made: any = await callManage({ action: 'create', username: f.username, password: f.password, full_name: f.full_name, role_id: f.role_id, branch_id: f.branch_id, employee_id: f.employee_id || null, phone: f.phone || null })
+        // الخادم يعطي الحساب الجديد النشاط الأساسي، ثم يُثبَّت المختار
+        if (!isAdminRole) { const { error } = await supabase.from('profiles').update({ activity: f.activity || null }).eq('id', made.id); if (error) throw error }
       } else {
-        const { error } = await supabase.from('profiles').update({ full_name: f.full_name, role_id: f.role_id, branch_id: f.branch_id, employee_id: f.employee_id || null, phone: f.phone || null }).eq('id', f.id)
+        const { error } = await supabase.from('profiles').update({ full_name: f.full_name, role_id: f.role_id, branch_id: f.branch_id, employee_id: f.employee_id || null, phone: f.phone || null, activity: isAdminRole ? null : f.activity || null }).eq('id', f.id)
         if (error) throw error
       }
       toast.success('تم الحفظ'); setModal(null); refresh()
@@ -89,11 +102,12 @@ export default function UsersPage() {
     { key: 'full_name', header: 'المستخدم', render: (u) => <div><b>{u.full_name}</b><div className="text-xs text-brand-300" dir="ltr">{u.username ?? u.phone ?? ''}</div></div> },
     { key: 'role', header: 'الدور', render: (u) => <Badge tone="amber">{u.role?.name}</Badge> },
     { key: 'branch', header: 'الفرع', render: (u) => u.branch?.name },
+    ...(shown.length > 1 ? [{ key: 'activity', header: 'النشاط', render: (u: any) => ACTIVITY_NAME[u.activity as Activity] ?? 'كل الأنشطة' }] : []),
     { key: 'is_active', header: 'الحالة', render: (u) => <Badge tone={u.is_active ? 'green' : 'gray'}>{u.is_active ? 'نشط' : 'موقوف'}</Badge> },
     { key: 'last_login_at', header: 'آخر دخول', render: (u) => fmtDateTime(u.last_login_at) },
     { key: '_a', header: '', render: (u) => (
         <div className="flex gap-1" onClick={(e) => e.stopPropagation()}>
-          {can('users', 'update') && <Button size="sm" variant="ghost" title="تعديل" onClick={() => { setF({ ...empty, id: u.id, username: u.username ?? '', full_name: u.full_name, phone: u.phone ?? '', role_id: u.role_id, branch_id: u.branch_id, employee_id: u.employee_id ?? '' }); setModal('edit') }}><Pencil className="h-4 w-4" /></Button>}
+          {can('users', 'update') && <Button size="sm" variant="ghost" title="تعديل" onClick={() => { setF({ ...empty, id: u.id, username: u.username ?? '', full_name: u.full_name, phone: u.phone ?? '', role_id: u.role_id, branch_id: u.branch_id, employee_id: u.employee_id ?? '', activity: u.activity ?? '' }); setModal('edit') }}><Pencil className="h-4 w-4" /></Button>}
           {can('users', 'update') && <Button size="sm" variant="ghost" title="إعادة تعيين كلمة المرور" onClick={() => setPwFor(u)}><KeyRound className="h-4 w-4" /></Button>}
           {can('users', 'update') && u.id !== me && <Button size="sm" variant="ghost" title={u.is_active ? 'إيقاف' : 'تفعيل'} onClick={() => toggle(u)}><Power className={u.is_active ? 'h-4 w-4 text-red-500' : 'h-4 w-4 text-emerald-600'} /></Button>}
         </div>) },
@@ -102,7 +116,7 @@ export default function UsersPage() {
   return (
     <>
       <PageHeader title="المستخدمون" subtitle="حسابات الدخول وأدوارها وفروعها"
-        actions={can('users', 'create') && <Button onClick={() => { setF(empty); setModal('create') }}><Plus className="h-4 w-4" /> مستخدم جديد</Button>} />
+        actions={can('users', 'create') && <Button onClick={() => { setF({ ...empty, activity: profile?.activity ?? '' }); setModal('create') }}><Plus className="h-4 w-4" /> مستخدم جديد</Button>} />
       <DataTable columns={cols} rows={data} loading={isLoading} />
 
       <Modal open={!!modal} onClose={() => setModal(null)} title={modal === 'create' ? 'مستخدم جديد' : 'تعديل مستخدم'}
@@ -113,7 +127,8 @@ export default function UsersPage() {
           {modal === 'create' && <>
             <Field label="اسم المستخدم *" hint="يُحوَّل داخلياً إلى username@tekniq.local"><Input dir="ltr" value={f.username} onChange={(e) => set('username', e.target.value)} /></Field>
             <Field label="كلمة المرور *" hint="8 أحرف على الأقل"><Input type="password" value={f.password} onChange={(e) => set('password', e.target.value)} /></Field></>}
-          <Field label="الدور *"><Select value={f.role_id} onChange={(e) => set('role_id', e.target.value)}><option value="">— اختر —</option>{lk?.roles.filter((r) => r.id === f.role_id || roleFits(r.code, profile?.activity, profile?.disabled_modules)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
+          {shown.length > 1 && !isAdminRole && <Field label="النشاط *" hint="يدخل من شاشة هذا النشاط فقط"><Select value={f.activity} disabled={!anyActivity && f.id === me} onChange={(e) => pickActivity(e.target.value)}>{ACTIVITIES.filter((a) => (shown.includes(a) && mine.includes(a)) || a === f.activity).map((a) => <option key={a} value={a}>{ACTIVITY_NAME[a]}</option>)}{(anyActivity || !f.activity) && <option value="">كل الأنشطة</option>}</Select></Field>}
+          <Field label="الدور *" hint={isAdminRole ? 'مدير النظام يدخل كل الأنشطة بنفس الحساب' : undefined}><Select value={f.role_id} onChange={(e) => set('role_id', e.target.value)}><option value="">— اختر —</option>{lk?.roles.filter((r) => r.id === f.role_id || fits(r.code, f.activity)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
           <Field label="الفرع *"><Select value={f.branch_id} onChange={(e) => set('branch_id', e.target.value)}><option value="">— اختر —</option>{lk?.branches.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</Select></Field>
           <Field label="الموظف المرتبط" className="sm:col-span-2" hint="يُربط حساب البائع بملفه (للعمولات)"><Select value={f.employee_id} onChange={(e) => set('employee_id', e.target.value)}><option value="">— بدون —</option>{lk?.employees.map((r) => <option key={r.id} value={r.id}>{r.full_name}</option>)}</Select></Field>
         </div>

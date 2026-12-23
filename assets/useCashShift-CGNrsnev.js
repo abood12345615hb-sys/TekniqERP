@@ -1,1 +1,0 @@
-import{u as o,aO as d,aB as u}from"./index-BO4xjnJC.js";function f(){const i=o(t=>t.session?.user.id),{data:s}=d(i),{data:a}=u();return{shift:s,methods:a,shiftIdFor:(t,e)=>a?.find(n=>n.id===t)?.is_cash&&s&&s.branch_id===e?s.id:null}}export{f as u};

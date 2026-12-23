@@ -1,10 +1,11 @@
 import { hasPermission } from '@/lib/permissions'
 import { create } from 'zustand'
 import { isNetworkError } from '@/lib/offline'
+import { errMsg } from '@/lib/errors'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '@/lib/supabase'
 import { toLatinDigits } from '@/lib/digits'
-import { asActivity, type Activity } from '@/lib/edition'
+import { ACTIVITY_KEY, asActivity, chooseActivity, chosenActivity, type Activity } from '@/lib/edition'
 import { deviceLabel, devicePlatform, getDeviceId } from '@/lib/device'
 
 export interface Profile {
@@ -19,6 +20,10 @@ export interface Profile {
   /** أقسام أوقفها قالب النشاط */
   disabled_modules?: string[]
   activity?: Activity
+  /** الأنشطة التي يحق له دخولها: أكثر من واحد يُظهر مبدّل النشاط */
+  activities?: Activity[]
+  /** نشاط الحساب المسجل في ملفه. فارغ = كل الأنشطة */
+  home_activity?: Activity | null
   /** حساب بوابة (ولي أمر أو طالب) وليس موظفاً: لا يصل إلا إلى /portal */
   portal?: { kind: 'guardian' | 'student'; guardian_id: string | null; student_id: string | null; name: string; school: { name: string; logo_url: string | null; phone: string | null } | null }
 }
@@ -32,7 +37,9 @@ interface AuthState {
   deviceStatus: 'trusted' | 'pending' | 'blocked' | null
   registerSession: (event: 'login' | 'resume') => Promise<void>
   init: () => Promise<void>
-  signIn: (identifier: string, password: string, expectedRole?: string) => Promise<void>
+  signIn: (identifier: string, password: string, expectedRole?: string, activity?: Activity) => Promise<void>
+  /** تبديل النشاط بنفس الحساب دون خروج. بلا قيمة: يعيد قراءة أقسام النشاط الحالي */
+  switchActivity: (a?: Activity) => Promise<void>
   signOut: () => Promise<void>
   can: (module: string, action?: string) => boolean
 }
@@ -55,9 +62,9 @@ function cachedProfile(uid: string) {
   } catch { return null }
 }
 
-async function loadProfile(uid: string) {
+async function loadProfile(uid: string, activity?: Activity) {
   try {
-    const r = await loadProfileRemote(uid)
+    const r = await loadProfileRemote(uid, activity)
     try { localStorage.setItem(PKEY(uid), JSON.stringify({ profile: r.profile, perms: [...r.permissions] })) } catch { /* ممتلئ */ }
     return r
   } catch (e) {
@@ -67,17 +74,29 @@ async function loadProfile(uid: string) {
   }
 }
 
-async function loadProfileRemote(uid: string) {
+/** يثبّت النشاط في الخادم ويعيد أقسامه. دون طلب صريح: النشاط المحفوظ في الجهاز إن بقي مسموحاً، وإلا ما يختاره الخادم */
+async function enterActivity(want?: Activity) {
+  const saved = chosenActivity()
+  let r = await supabase.rpc('fn_enter_activity', { p_code: want ?? saved })
+  if (r.error && !want && saved && /ACTIVITY_NOT_ALLOWED/.test(r.error.message)) r = await supabase.rpc('fn_enter_activity', { p_code: null })
+  if (r.error) throw isNetworkError(r.error) ? r.error : new Error(errMsg(r.error))
+  const d = r.data as { code: Activity; disabled_modules: string[]; allowed: Activity[] }
+  chooseActivity(d.code)
+  return { activity: asActivity(d.code), disabled_modules: d.disabled_modules ?? [], activities: d.allowed ?? [] }
+}
+
+async function loadProfileRemote(uid: string, want?: Activity) {
   const { data: p, error } = await supabase
     .from('profiles')
     .select('*, role:roles(code,name,all_branches), branch:branches(name,type)')
     .eq('id', uid)
     .maybeSingle()
   if (error && isNetworkError(error)) throw error
+  const act = error || (p && !p.is_active) ? null : await enterActivity(want)
   if (!p && !error) {
     const { data: m, error: e2 } = await supabase.rpc('my_portal')
     if (e2 && isNetworkError(e2)) throw e2
-    if (m) return { permissions: new Set<string>(), profile: { id: uid, full_name: m.name ?? '', branch_id: '', role_id: '', employee_id: null, is_active: true, portal: m, activity: 'school', disabled_modules: [],
+    if (m) return { permissions: new Set<string>(), profile: { id: uid, full_name: m.name ?? '', branch_id: '', role_id: '', employee_id: null, is_active: true, portal: m, activity: 'school', activities: ['school'], disabled_modules: [],
       role: { code: m.kind, name: m.kind === 'guardian' ? 'ولي الأمر' : 'الطالب', all_branches: false }, branch: { name: m.school?.name ?? '', type: '' } } as Profile }
   }
   if (error || !p) throw new Error('لا يوجد ملف مستخدم مرتبط بهذا الحساب')
@@ -96,9 +115,7 @@ async function loadProfileRemote(uid: string) {
     const k = `${r.permission?.module}:${r.permission?.action}`
     if (r.effect === 'grant') perms.add(k); else perms.delete(k)
   })
-  const { data: act } = await supabase.from('settings').select('value').eq('key', 'activity').is('branch_id', null).maybeSingle()
-  const disabled_modules = ((act?.value as any)?.disabled_modules ?? []) as string[]
-  return { profile: { ...p, disabled_modules, activity: asActivity((act?.value as any)?.code) } as Profile, permissions: perms }
+  return { profile: { ...p, home_activity: p.activity, ...act } as Profile, permissions: perms }
 }
 
 export const useAuth = create<AuthState>((set, get) => ({
@@ -119,6 +136,8 @@ export const useAuth = create<AuthState>((set, get) => ({
   init: async () => {
     if (initialized) return
     initialized = true
+    // نافذة أخرى في نفس الجهاز بدّلت النشاط: تُحدَّث هذه حتى لا تعرض أقسام نشاط وترسل باسم آخر
+    window.addEventListener('storage', (e) => { const p = get().profile; if (e.key === ACTIVITY_KEY && p && !p.portal && e.newValue && e.newValue !== p.activity) window.location.assign('/') })
     try {
       // مهلة 10 ثوانٍ حتى لا يبقى التطبيق معلّقاً إن تعذّر الوصول إلى Supabase
       const { data } = await Promise.race([
@@ -146,11 +165,11 @@ export const useAuth = create<AuthState>((set, get) => ({
     })
   },
 
-  signIn: async (identifier, password, expectedRole) => {
+  signIn: async (identifier, password, expectedRole, activity) => {
     const { data, error } = await supabase.auth.signInWithPassword({ email: toEmail(identifier, expectedRole), password })
     if (error) throw error
     try {
-      const { profile, permissions } = await loadProfile(data.user.id)
+      const { profile, permissions } = await loadProfile(data.user.id, activity)
       // الدخول حسب الدور: يجب أن يطابق دور الحساب الدور المختار في الشاشة
       if (expectedRole && profile.role.code !== expectedRole) {
         throw new Error(`الدور المختار لا يطابق حسابك. دور حسابك هو «${profile.role.name}». اختر الدور الصحيح.`)
@@ -161,6 +180,15 @@ export const useAuth = create<AuthState>((set, get) => ({
       await supabase.auth.signOut()
       throw e
     }
+  },
+
+  switchActivity: async (a) => {
+    const act = await enterActivity(a)
+    const { session, profile, permissions } = get()
+    if (!session || !profile) return
+    const next = { ...profile, ...act }
+    try { localStorage.setItem(PKEY(session.user.id), JSON.stringify({ profile: next, perms: [...permissions] })) } catch { /* ممتلئ */ }
+    set({ profile: next })
   },
 
   signOut: async () => {

@@ -16,7 +16,7 @@ export default function SetupPage() {
   const nav = useNavigate()
   const { data: needs, isLoading, error } = useNeedsSetup()
   const [f, setF] = useState({ full_name: '', username: '', password: '', confirm: '' })
-  const [activity, setActivity] = useState<Activity>('general')
+  const [activity, setActivity] = useState<Activity | 'all'>('all')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
 
@@ -36,8 +36,9 @@ export default function SetupPage() {
       await useAuth.getState().signIn(f.username, f.password)
       const { error: e } = await supabase.rpc('fn_apply_activity', { p_code: activity })
       if (e) throw e
-      saveBrandingCache({ activity }); window.location.assign('/')   // تحميل جديد: القوائم تُبنى على النشاط المختار
-    } catch { toast.success('تم إنشاء حساب مدير النظام. سجّل الدخول واختر النشاط من الإعدادات.'); nav('/login', { replace: true }) }
+      await useAuth.getState().switchActivity(activity === 'all' ? 'general' : activity)
+      saveBrandingCache({ activities: undefined }); window.location.assign('/')   // تحميل جديد: القوائم تُبنى على النشاط المختار
+    } catch { toast.success('تم إنشاء حساب مدير النظام. سجّل الدخول ثم حدد الأنشطة من الإعدادات.'); nav('/login', { replace: true }) }
   }
 
   return (
@@ -53,7 +54,7 @@ export default function SetupPage() {
         <Field label="كلمة المرور"><Input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required /></Field>
         <Field label="تأكيد كلمة المرور"><Input type="password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required /></Field>
       </div>
-      <Field label="النشاط" hint="يمكن تغييره لاحقاً من الإعدادات"><Select value={activity} onChange={(e) => setActivity(e.target.value as Activity)}>{Object.entries(ACTIVITY_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+      <Field label="النشاط" hint="الأنشطة التي تظهر في شاشة الدخول. يمكن تغييرها لاحقاً من الإعدادات"><Select value={activity} onChange={(e) => setActivity(e.target.value as Activity | 'all')}><option value="all">كل الأنشطة</option>{Object.entries(ACTIVITY_NAME).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
       {msg && <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{msg}</div>}
       <Button type="submit" variant="gold" size="lg" className="w-full" loading={busy}>إنشاء مدير النظام</Button>
       <div className="text-center"><Link to="/login" className="text-sm font-medium text-gold-700 hover:underline">لدي حساب بالفعل</Link></div>
