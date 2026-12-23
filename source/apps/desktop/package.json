@@ -1,0 +1,85 @@
+{
+  "name": "hashim-erp-desktop",
+  "productName": "Tekniq ERP",
+  "version": "9.3.0",
+  "description": "تكنيك — نسخة سطح المكتب (Windows)",
+  "author": "Tekniq",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "build:web": "npm --prefix ../web run build && node ../../scripts/slim-dist.mjs ../web/dist",
+    "start": "electron .",
+    "dev": "npm run build:web && electron .",
+    "dist": "npm run build:web && electron-builder --win --x64",
+    "dist:portable": "npm run build:web && electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^31.7.7",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.hashim.erp",
+    "productName": "Tekniq ERP",
+    "copyright": "Tekniq",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "package.json",
+      "!**/*.map"
+    ],
+    "extraResources": [
+      {
+        "from": "../web/dist",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "TekniqERP-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "TekniqERP-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "تكنيك",
+      "uninstallDisplayName": "تكنيك",
+      "installerLanguages": [
+        "ar_SA",
+        "en_US"
+      ],
+      "language": "1025",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "differentialPackage": false,
+      "deleteAppDataOnUninstall": false
+    },
+    "compression": "maximum",
+    "asar": true,
+    "electronLanguages": [
+      "ar",
+      "en-US"
+    ],
+    "removePackageScripts": true
+  }
+}
