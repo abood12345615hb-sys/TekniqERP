@@ -1,0 +1,1 @@
+import{x as r,s as t}from"./index-BO4xjnJC.js";const u=()=>r({queryKey:["needs-setup"],retry:!1,queryFn:async()=>{const{data:s,error:e}=await t.rpc("fn_needs_setup");if(e)throw e;return s}});export{u};

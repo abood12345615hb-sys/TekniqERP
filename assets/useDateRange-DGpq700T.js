@@ -1,0 +1,1 @@
+import{r,K as s}from"./index-BO4xjnJC.js";function D(t=0){const[e,n]=r.useState(()=>{const a=new Date;return s(t==="month"?new Date(a.getFullYear(),a.getMonth(),1):new Date(a.getTime()-t*864e5))}),[o,u]=r.useState(()=>s(new Date));return{from:e,setFrom:n,to:o,setTo:u}}function i(t,e,n,o){return t.gte(e,`${n}T00:00:00+04:00`).lte(e,`${o}T23:59:59.999+04:00`)}export{D as u,i as w};

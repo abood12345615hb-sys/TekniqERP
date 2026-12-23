@@ -1,1 +1,0 @@
-import{u as o,aH as u,au as d}from"./index-Clc-gau6.js";function f(){const i=o(t=>t.session?.user.id),{data:s}=u(i),{data:a}=d();return{shift:s,methods:a,shiftIdFor:(t,e)=>a?.find(n=>n.id===t)?.is_cash&&s&&s.branch_id===e?s.id:null}}export{f as u};
