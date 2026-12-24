@@ -28,7 +28,7 @@ export default function WarehouseTransferPage() {
   const { data: products } = useQuery({
     queryKey: ['products', 'transfer-lookup'],
     queryFn: async () => {
-      const { data, error } = await supabase.from('products').select('id,name,barcode,sku').eq('is_active', true).order('name').limit(5000)
+      const { data, error } = await supabase.from('products').select('id,name,barcode,sku').eq('is_active', true).eq('kind', 'stock').order('name').limit(5000)
       if (error) throw error
       return data ?? []
     },

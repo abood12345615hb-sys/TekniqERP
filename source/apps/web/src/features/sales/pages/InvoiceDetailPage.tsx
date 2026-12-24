@@ -12,6 +12,7 @@ import { fmtDateTime, fmtMoney, fmtNum } from '@/lib/formatters'
 import { SALE_STATUS } from '@/lib/status'
 import { PageHeader } from '@/components/shared/PageHeader'
 import { ReceiptModal, type ReceiptData } from '@/components/shared/Receipt'
+import { ReturnCondition } from '@/components/shared/ReturnCondition'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { StatusBadge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -40,7 +41,7 @@ export default function InvoiceDetailPage() {
     queryKey: ['sales', 'detail', id],
     queryFn: async () => {
       const { data, error } = await supabase.from('sales_invoices')
-        .select('*, branch:branches(name), customer:customers(name,phone,tax_number), seller:employees!sold_by(full_name), items:sales_invoice_items(id,invoice_id,product_id,qty,unit_name,unit_factor,unit_qty,unit_price_u,unit_price,discount,tax_rate,line_total,created_at, product:products(name,barcode)), pays:sales_payments(amount,received_amount,method:payment_methods(name))')
+        .select('*, branch:branches(name), customer:customers(name,phone,tax_number), seller:employees!sold_by(full_name), items:sales_invoice_items(id,invoice_id,product_id,qty,unit_name,unit_factor,unit_qty,unit_price_u,unit_price,discount,tax_rate,line_total,item_kind,created_at, product:products(name,barcode)), pays:sales_payments(amount,received_amount,method:payment_methods(name))')
         .eq('id', id!).single()
       if (error) throw error
       return data
@@ -69,7 +70,7 @@ export default function InvoiceDetailPage() {
   })
 
   const submitReturn = async () => {
-    const items = Object.entries(qtys).filter(([, q]) => q > 0).map(([invoice_item_id, qty]) => ({ invoice_item_id, qty, condition: conds[invoice_item_id] ?? 'resalable', reason }))
+    const items = Object.entries(qtys).filter(([, q]) => q > 0).map(([invoice_item_id, qty]) => ({ invoice_item_id, qty, condition: conds[invoice_item_id] ?? null, reason }))
     if (!items.length) return toast.error('حدد كمية بند واحد على الأقل')
     setBusy(true)
     const { data, error } = await supabase.rpc('fn_post_sales_return', { p: { invoice_id: inv.id, refund_method_id: method || methods?.find((m) => m.is_cash)?.id, reason, items } })
@@ -139,9 +140,7 @@ export default function InvoiceDetailPage() {
               <div key={i.id} className="grid grid-cols-[1fr_90px_130px] items-center gap-2 rounded-lg border border-cream-300 p-2 text-sm">
                 <div>{i.product?.name}<div className="text-xs text-stone-400">المتاح للإرجاع: {baseQty(left, Number(i.unit_factor) !== 1 ? undefined : i.unit_name)}{Number(i.unit_factor) !== 1 && ` (${i.unit_name} = ${fmtNum(i.unit_factor)})`}</div></div>
                 <Input type="number" min={0} max={left} disabled={left <= 0} placeholder="الكمية" value={qtys[i.id] || ''} onChange={(e) => setQtys({ ...qtys, [i.id]: Math.min(Number(e.target.value), left) })} />
-                <Select value={conds[i.id] ?? 'resalable'} onChange={(e) => setConds({ ...conds, [i.id]: e.target.value })}>
-                  <option value="resalable">صالح للبيع</option><option value="damaged">تالف</option>
-                </Select>
+                <ReturnCondition kind={i.item_kind} value={conds[i.id]} onChange={(v) => setConds({ ...conds, [i.id]: v })} />
               </div>
             )
           })}

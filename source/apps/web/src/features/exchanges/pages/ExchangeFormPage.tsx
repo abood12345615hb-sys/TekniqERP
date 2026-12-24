@@ -9,7 +9,8 @@ import { useAuth } from '@/store/auth.store'
 import { useOpenShift, usePaymentMethods } from '@/hooks/useLookups'
 import { fmtMoney, fmtNum, round2 } from '@/lib/formatters'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { ProductPicker, type PickedProduct } from '@/components/shared/ProductPicker'
+import { ProductPicker, SELLABLE, type PickedProduct } from '@/components/shared/ProductPicker'
+import { ReturnCondition } from '@/components/shared/ReturnCondition'
 import { InvoicePicker } from '@/components/shared/InvoicePicker'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Field'
@@ -34,7 +35,7 @@ export default function ExchangeFormPage() {
     queryKey: ['exchange-invoice', invId], enabled: !!invId,
     queryFn: async () => {
       const { data, error } = await supabase.from('sales_invoices')
-        .select('id,invoice_no,status,items:sales_invoice_items(id,qty,line_total,product:products(name))').eq('id', invId).single()
+        .select('id,invoice_no,status,items:sales_invoice_items(id,qty,line_total,item_kind,product:products(name))').eq('id', invId).single()
       if (error) throw error
       return data
     },
@@ -71,7 +72,7 @@ export default function ExchangeFormPage() {
   }
 
   const submit = async () => {
-    const returned = Object.entries(rQty).filter(([, q]) => q > 0).map(([invoice_item_id, qty]) => ({ invoice_item_id, qty, condition: rCond[invoice_item_id] ?? 'resalable' }))
+    const returned = Object.entries(rQty).filter(([, q]) => q > 0).map(([invoice_item_id, qty]) => ({ invoice_item_id, qty, condition: rCond[invoice_item_id] ?? null }))
     if (!returned.length) return toast.error('حدد المنتج المرجَع وكميته')
     if (!given.length) return toast.error('أضف المنتج البديل')
     setBusy(true)
@@ -108,7 +109,7 @@ export default function ExchangeFormPage() {
                   <div key={i.id} className="grid grid-cols-[1fr_100px_140px] items-center gap-2 rounded-xl border border-cream-300 p-2.5 text-sm">
                     <div>{i.product?.name}<div className="text-xs text-brand-300">المتاح للإرجاع: {fmtNum(left)}</div></div>
                     <Input type="number" min={0} max={left} disabled={left <= 0} placeholder="الكمية" value={rQty[i.id] || ''} onChange={(e) => setRQty({ ...rQty, [i.id]: Math.min(Number(e.target.value), left) })} />
-                    <Select value={rCond[i.id] ?? 'resalable'} onChange={(e) => setRCond({ ...rCond, [i.id]: e.target.value })}><option value="resalable">صالح للبيع</option><option value="damaged">تالف</option></Select>
+                    <ReturnCondition kind={i.item_kind} value={rCond[i.id]} onChange={(v) => setRCond({ ...rCond, [i.id]: v })} />
                   </div>
                 )
               })}
@@ -117,7 +118,7 @@ export default function ExchangeFormPage() {
 
           <div>
             <h3 className="mb-2 text-sm font-bold text-brand-700">المنتجات البديلة</h3>
-            <ProductPicker onPick={addGiven} priceField="retail_price" />
+            <ProductPicker kinds={SELLABLE} onPick={addGiven} priceField="retail_price" />
             <div className="mt-2 space-y-2">
               {given.map((g, k) => (
                 <div key={g.product.id} className="grid grid-cols-[1fr_100px_120px_auto] items-center gap-2 rounded-xl border border-cream-300 p-2.5 text-sm">

@@ -59,7 +59,7 @@ export const PAYROLL_STATUS: Record<string, [string, Tone]> = { draft: ['مسو�
 export const DAMAGE_SOURCE: Record<string, [string, Tone]> = { manual: ['يدوي', 'gray'], sales_return: ['مرتجع مبيعات', 'amber'], count: ['جرد', 'blue'] }
 export const MOVEMENT_TYPE: Record<string, string> = {
   opening: 'رصيد افتتاحي', purchase: 'شراء', purchase_return: 'مرتجع شراء', sale: 'بيع', sale_return: 'مرتجع بيع',
-  transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', count_adjustment: 'تسوية جرد', damage: 'تالف',
+  transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', count_adjustment: 'تسوية جرد', damage: 'تالف', production_out: 'صرف للتصنيع', production_in: 'إنتاج',
   exchange_in: 'استبدال (وارد)', exchange_out: 'استبدال (صادر)', adjustment: 'تعديل مخزون',
 }
 /** يعيد التسمية العربية لقيمة حالة، أو القيمة نفسها إن لم تُعرف */

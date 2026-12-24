@@ -6,9 +6,10 @@ import { errMsg } from '@/lib/errors'
 import { toast } from '@/store/toast.store'
 import { fetchSellPrices } from '@/lib/prices'
 import { baseQty, useProductUnits } from '@/hooks/useUnits'
+import { fetchSellable, UNLIMITED } from '@/features/production/lib'
 import { useTaxInclusive } from '@/hooks/useTaxMode'
 import { fmtMoney } from '@/lib/formatters'
-import { ProductPicker, type PickedProduct } from '@/components/shared/ProductPicker'
+import { ProductPicker, SELLABLE, type PickedProduct } from '@/components/shared/ProductPicker'
 import { UnitSelect } from '@/components/shared/UnitSelect'
 import { Field, Input } from '@/components/ui/Field'
 
@@ -44,7 +45,7 @@ export function SaleLines({ lines, setLines, customerId, branchId, channel, whol
     queryFn: async () => {
       const { data, error } = await supabase.from('stock_balances').select('product_id,qty_on_hand,qty_reserved').eq('branch_id', branchId).in('product_id', ids)
       if (error) throw error
-      return Object.fromEntries((data ?? []).map((r: any) => [r.product_id, Number(r.qty_on_hand) - Number(r.qty_reserved)])) as Record<string, number>
+      return { ...Object.fromEntries((data ?? []).map((r: any) => [r.product_id, Number(r.qty_on_hand) - Number(r.qty_reserved)])), ...(await fetchSellable(branchId)) } as Record<string, number>
     },
   })
 
@@ -82,7 +83,7 @@ export function SaleLines({ lines, setLines, customerId, branchId, channel, whol
 
   return (
     <>
-      <Field label="إضافة منتج" className="mt-4"><ProductPicker onPick={add} priceField="retail_price" maxHeight="max-h-40" /></Field>
+      <Field label="إضافة منتج" className="mt-4"><ProductPicker kinds={SELLABLE} onPick={add} priceField="retail_price" maxHeight="max-h-40" /></Field>
       <div className="mt-3 space-y-2">
         {!lines.length && <div className="rounded-lg border border-cream-300 p-6 text-center text-sm text-stone-400">لم تُضف منتجات</div>}
         {lines.map((l, i) => {
@@ -94,7 +95,7 @@ export function SaleLines({ lines, setLines, customerId, branchId, channel, whol
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <b className="text-sm">{l.name}</b>{l.tax_rate > 0 && <span className="text-[11px] text-brand-300"> {incl ? 'شامل' : '+'}{l.tax_rate}%</span>}
-                  {avail != null && <div className={`text-xs ${short ? 'font-semibold text-red-700' : 'text-stone-500'}`}>المتاح: {baseQty(avail, l.product_unit_id ? byId[l.product_unit_id]?.name : l.base_unit, f)}</div>}
+                  {avail != null && avail >= UNLIMITED ? <div className="text-xs text-stone-500">خدمة</div> : avail != null && <div className={`text-xs ${short ? 'font-semibold text-red-700' : 'text-stone-500'}`}>المتاح: {baseQty(avail, l.product_unit_id ? byId[l.product_unit_id]?.name : l.base_unit, f)}</div>}
                 </div>
                 <b className="whitespace-nowrap text-sm text-brand-700">{fmtMoney(l.qty * l.unit_price - l.discount)}</b>
                 <button type="button" aria-label={`حذف ${l.name}`} className="p-1 text-red-600" onClick={() => setLines((cur) => cur.filter((_, k) => k !== i))}><Trash2 className="h-4 w-4" /></button>

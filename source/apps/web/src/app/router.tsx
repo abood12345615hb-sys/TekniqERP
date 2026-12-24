@@ -28,6 +28,11 @@ const BranchStockPage = L(() => import('@/features/inventory/pages/StockPage'), 
 const PricingPage = L(() => import('@/features/pricing/pages/PricingPage'))
 const StockCountsPage = L(() => import('@/features/inventory/pages/StockCountsPage'))
 const StockCountDetailPage = L(() => import('@/features/inventory/pages/StockCountDetailPage'))
+const ProductionListPage = L(() => import('@/features/production/pages/ProductionListPage'))
+const ProductionOrderPage = L(() => import('@/features/production/pages/ProductionOrderPage'))
+const RecipesPage = L(() => import('@/features/production/pages/RecipesPage'))
+const RecipeFormPage = L(() => import('@/features/production/pages/RecipeFormPage'))
+const ConsumptionPage = L(() => import('@/features/production/pages/ConsumptionPage'))
 const DamagedItemsPage = L(() => import('@/features/inventory/pages/DamagedItemsPage'))
 const RequestsListPage = L(() => import('@/features/stock-requests/pages/RequestsListPage'))
 const RequestFormPage = L(() => import('@/features/stock-requests/pages/RequestFormPage'))
@@ -202,6 +207,12 @@ const router = createBrowserRouter([
     guarded('/price-lists', 'price_lists', <PriceListsPage />),
     guarded('/inventory/counts', 'stock_counts', <StockCountsPage />),
     guarded('/inventory/counts/:id', 'stock_counts', <StockCountDetailPage />),
+    guarded('/production', 'production', <ProductionListPage />),
+    guarded('/production/new', 'production', <ProductionOrderPage />, 'create'),
+    guarded('/production/recipes', 'production', <RecipesPage />),
+    guarded('/production/recipes/:id', 'production', <RecipeFormPage />),
+    guarded('/production/consumption', 'production', <ConsumptionPage />),
+    guarded('/production/:id', 'production', <ProductionOrderPage />),
     guarded('/inventory/damaged', 'damaged', <DamagedItemsPage />),
     guarded('/inventory/adjustments', 'stock_adjustments', <StockAdjustmentsPage />),
     guarded('/requests', 'requests', <RequestsListPage />),

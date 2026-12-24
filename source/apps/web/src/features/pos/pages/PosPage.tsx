@@ -25,6 +25,7 @@ import { CustomerBox } from '../components/CustomerBox'
 import { HeldDialog } from '../components/HeldDialog'
 import { useHeld } from '@/store/held.store'
 import { useProductUnits } from '@/hooks/useUnits'
+import { fetchSellable, UNLIMITED } from '@/features/production/lib'
 import { fetchSellPrices } from '@/lib/prices'
 import { UnitSelect } from '@/components/shared/UnitSelect'
 import { Modal } from '@/components/ui/Modal'
@@ -119,7 +120,8 @@ function PosScreen({ shift, cashier, branchName }: { shift: any; cashier: string
       data?.forEach((r) => {
         m[r.product_id] = Number(r.qty_on_hand) - Number(r.qty_reserved)
       })
-      return m
+      // الخدمة والمجهز عند البيع: المتاح من مكوناته
+      return Object.assign(m, await fetchSellable(shift.branch_id))
     }),
   })
 
@@ -431,7 +433,7 @@ function PosScreen({ shift, cashier, branchName }: { shift: any; cashier: string
                       <div className="mt-auto flex items-center justify-between pt-1">
                         <b className="text-brand-700">{fmtMoney(priceOf(p))}</b>
                         <span className={`text-[11px] ${q <= 0 ? 'text-red-600' : 'text-stone-400'}`}>
-                          {q <= 0 ? 'نافد' : `متاح ${fmtNum(q)}`}
+                          {q <= 0 ? 'نافد' : q >= UNLIMITED ? 'خدمة' : `متاح ${fmtNum(q)}`}
                         </span>
                       </div>
                     </div>

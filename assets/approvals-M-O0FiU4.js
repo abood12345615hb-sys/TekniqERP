@@ -1,0 +1,1 @@
+import{D as o,a4 as n}from"./index-CTp4q-Mu.js";const t=e=>!!e&&typeof e=="object"&&e.pending_approval===!0;function p(e){return t(e)?(o.info(`أُرسل للاعتماد (${e.request_no}): ${e.label} بقيمة ${n(e.amount)} تتجاوز الحد ${n(e.threshold)} — يُنفَّذ بعد موافقة شخص آخر`),!0):!1}export{p as h};

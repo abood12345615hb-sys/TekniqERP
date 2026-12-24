@@ -1,0 +1,1 @@
+import{a as o,aT as d,aH as h}from"./index-CTp4q-Mu.js";function f(){const i=o(t=>t.session?.user.id),{data:s}=d(i),{data:a}=h();return{shift:s,methods:a,shiftIdFor:(t,e)=>a?.find(n=>n.id===t)?.is_cash&&s&&s.branch_id===e?s.id:null}}export{f as u};

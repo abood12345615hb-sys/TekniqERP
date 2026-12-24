@@ -24,7 +24,7 @@ const MODULE: Record<string, string> = {
   security: 'الأمان والدخول', sales: 'المبيعات', pos: 'نقطة البيع', purchases: 'المشتريات', inventory: 'المخزون', products: 'المنتجات',
   accounting: 'المحاسبة', vouchers: 'السندات', cheques: 'الشيكات', expenses: 'المصروفات', income: 'الإيرادات', cashbox: 'الصندوق',
   branches: 'الفروع', branch_accounts: 'حسابات الفروع', payroll: 'الرواتب', employees: 'الموظفون', users: 'المستخدمون', roles: 'الأدوار',
-  settings: 'الإعدادات', returns: 'المرتجعات', exchanges: 'الاستبدال', damaged: 'التالف', transfers: 'التحويلات', requests: 'طلبات البضاعة',
+  settings: 'الإعدادات', returns: 'المرتجعات', production: 'التصنيع', exchanges: 'الاستبدال', damaged: 'التالف', transfers: 'التحويلات', requests: 'طلبات البضاعة',
   stock_counts: 'الجرد', customers: 'العملاء', suppliers: 'الموردون', shifts: 'الورديات', sales_orders: 'أوامر البيع', purchase_orders: 'أوامر الشراء',
   fixed_assets: 'الأصول', budgets: 'الموازنات', commissions: 'العمولات', attendance: 'الحضور', leaves: 'الإجازات', app: 'التطبيق',
 }

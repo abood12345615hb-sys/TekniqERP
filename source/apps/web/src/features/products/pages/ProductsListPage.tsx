@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Search, Pencil, Barcode, History, Power } from 'lucide-react'
+import { ListTree, Plus, Search, Pencil, Barcode, History, Power } from 'lucide-react'
+import { KIND_LABEL, type ProductKind } from '@/features/production/lib'
 import { supabase } from '@/lib/supabase'
 import { errMsg } from '@/lib/errors'
 import { toast } from '@/store/toast.store'
@@ -35,7 +36,7 @@ export default function ProductsListPage() {
   const { data, isLoading } = useQuery({
     queryKey: ['products', 'list', dSearch, category, canCost, canWholesale],
     queryFn: async () => {
-      let q = supabase.from('products').select('id,sku,barcode,name,category_id,unit_id,size_label,image_url,retail_price,min_stock,tax_rate_id,is_active,created_at,updated_at,track_expiry, category:categories(name), unit:units(name)').order('name').limit(300)
+      let q = supabase.from('products').select('id,sku,barcode,name,category_id,unit_id,size_label,image_url,retail_price,min_stock,tax_rate_id,is_active,created_at,updated_at,track_expiry,kind, category:categories(name), unit:units(name)').order('name').limit(300)
       if (category) q = q.eq('category_id', category)
       if (dSearch) q = q.or(`name.ilike.%${dSearch}%,barcode.ilike.%${dSearch}%,sku.ilike.%${dSearch}%`)
       const { data, error } = await q
@@ -73,6 +74,7 @@ export default function ProductsListPage() {
     { key: 'barcode', header: 'الباركود', render: (p) => <span dir="ltr" className="text-xs">{p.barcode ?? '—'}</span> },
     { key: 'category', header: 'التصنيف', render: (p) => p.category?.name ?? '—' },
     { key: 'qty', header: 'الكمية', render: (p) => {
+        if (p.kind !== 'stock') return <Badge tone="blue">{KIND_LABEL[p.kind as ProductKind]}</Badge>
         const q = stock?.[p.id] ?? 0
         return <Badge tone={q <= 0 ? 'red' : q <= Number(p.min_stock) ? 'amber' : 'green'}>{fmtNum(q)}</Badge> } },
     ...(canCost ? [{ key: 'cost_price', header: 'الشراء', render: (p: any) => fmtMoney(p.cost_price) }] : []),
@@ -82,6 +84,7 @@ export default function ProductsListPage() {
     { key: '_a', header: '', className: 'text-end', render: (p) => (
         <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           {can('products', 'update') && <Button size="sm" variant="ghost" title="تعديل" onClick={() => nav(`/products/${p.id}/edit`)}><Pencil className="h-4 w-4" /></Button>}
+          {can('production', 'view') && p.kind !== 'service' && <Button size="sm" variant="ghost" title="المكونات والتكلفة" onClick={() => nav(`/production/recipes/${p.id}`)}><ListTree className="h-4 w-4" /></Button>}
           <Button size="sm" variant="ghost" title="طباعة الباركود" disabled={!p.barcode} onClick={() => setBarcodeFor(p)}><Barcode className="h-4 w-4" /></Button>
           <Button size="sm" variant="ghost" title="حركة المنتج" onClick={() => nav(`/products/${p.id}/movements`)}><History className="h-4 w-4" /></Button>
           {can('products', 'delete') && <Button size="sm" variant="ghost" title="حذف" onClick={async () => {

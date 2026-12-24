@@ -1,5 +1,6 @@
 import { useDateRange, withinDays } from '@/hooks/useDateRange'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { supabase } from '@/lib/supabase'
 import { usePermission } from '@/hooks/usePermission'
@@ -53,6 +54,7 @@ export default function ShiftsListPage() {
     { key: 'expected_cash', header: 'المتوقع', render: (r) => (r.expected_cash == null ? '—' : fmtMoney(r.expected_cash)) },
     { key: 'actual_cash', header: 'الفعلي', render: (r) => (r.actual_cash == null ? '—' : fmtMoney(r.actual_cash)) },
     { key: 'difference', header: 'الفرق', render: (r) => (r.difference == null ? '—' : <b className={Number(r.difference) === 0 ? 'text-emerald-700' : 'text-red-600'}>{fmtMoney(r.difference)}</b>) },
+    ...(can('production', 'view') ? [{ key: 'use', header: 'المكونات', render: (r: any) => <Link className="whitespace-nowrap text-xs font-semibold text-brand-700 underline" to={`/production/consumption?shift=${r.id}`}>الاستهلاك</Link> }] : []),
     { key: 'status', header: 'الحالة', render: (r) => <Badge tone={r.status === 'open' ? 'amber' : 'green'}>{r.status === 'open' ? 'مفتوحة' : 'مغلقة'}</Badge> },
     { key: 'act', header: '', render: (r) => r.status === 'open' && (r.user_id === profile?.id || can('shifts', 'approve'))
         ? <Button size="sm" variant="danger" onClick={(e) => { e.stopPropagation(); setClosing(r.id) }}>إغلاق</Button> : null },

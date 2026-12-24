@@ -43,7 +43,7 @@ export function rollup(nodes: AccountNode[], get: (id: string) => number): Map<s
 export const SOURCE_LABEL: Record<string, string> = {
   sales_invoices: 'فاتورة بيع', customer_payments: 'تحصيل عميل', sales_returns: 'مرتجع مبيعات', exchanges: 'استبدال',
   purchase_invoices: 'فاتورة شراء', supplier_payments: 'دفعة مورد', purchase_returns: 'مرتجع مشتريات',
-  expenses: 'مصروف', other_incomes: 'إيراد آخر', damaged_items: 'تالف', stock_counts: 'جرد', stock_transfers: 'تحويل',
+  expenses: 'مصروف', other_incomes: 'إيراد آخر', damaged_items: 'تالف', production_orders: 'أمر تصنيع', stock_counts: 'جرد', stock_transfers: 'تحويل',
   shifts: 'فرق وردية', branch_settlements: 'تسوية فرع', payrolls: 'راتب', employee_adjustments: 'سلفة موظف',
   customers: 'رصيد افتتاحي', suppliers: 'رصيد افتتاحي', stock_movements: 'مخزون أول المدة',
   vouchers: 'سند', cheques: 'شيك', fixed_assets: 'أصل ثابت', stock_adjustments: 'تسوية مخزون',
@@ -63,6 +63,7 @@ export const sourceLink = (type?: string | null, id?: string | null): string | n
     case 'branch_settlements': return '/branch-accounts'
     case 'stock_counts': return '/inventory/counts'
     case 'damaged_items': return '/inventory/damaged'
+    case 'production_orders': return `/production/${id}`
     case 'shifts': return '/shifts'
     case 'sales_returns': return '/returns'
     case 'exchanges': return '/exchanges'

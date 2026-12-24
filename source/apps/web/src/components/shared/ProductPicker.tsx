@@ -8,32 +8,40 @@ import { ScanButton } from '@/components/shared/ScanButton'
 import { fetchProductPrices, useCanViewCost, useCanViewWholesale } from '@/lib/costs'
 import { useProductUnits } from '@/hooks/useUnits'
 
+import type { ProductKind } from '@/features/production/lib'
+
 export interface PickedProduct {
   id: string; name: string; barcode: string | null; sku: string
   cost_price: number; wholesale_price: number; retail_price: number
   /** اسم الوحدة الأساسية */
   unit_name?: string | null
+  kind?: ProductKind
 }
+
+const ONLY_STOCK: ProductKind[] = ['stock']
+export const SELLABLE: ProductKind[] = ['stock', 'kit', 'service']
 
 /**
  * اختيار منتج: حقل بحث (اسم / باركود / رمز) وتحته قائمة بكل المنتجات الفعّالة.
  * القائمة تُعرض داخل الصفحة (وليست منسدلة عائمة) فلا تُقصّ داخل النوافذ ولا تختفي عند النقر.
  */
-export function ProductPicker({ onPick, placeholder = 'ابحث عن منتج (اسم / باركود / رمز)...', priceField = 'cost_price', maxHeight = 'max-h-56' }: {
+export function ProductPicker({ onPick, placeholder = 'ابحث عن منتج (اسم / باركود / رمز)...', priceField = 'cost_price', maxHeight = 'max-h-56', kinds = ONLY_STOCK }: {
   /** unitId: الوحدة التي مُسح باركودها (كرتون مثلاً) */
   onPick: (p: PickedProduct, unitId?: string) => void; placeholder?: string; priceField?: 'cost_price' | 'wholesale_price' | 'retail_price'; maxHeight?: string
+  /** الافتراضي ما له مخزون (شراء وتحويل وتسوية). شاشات البيع تمرّر SELLABLE */
+  kinds?: ProductKind[]
 }) {
   const [q, setQ] = useState('')
   const canCost = useCanViewCost()
   const canWholesale = useCanViewWholesale()
   const { byBarcode } = useProductUnits()
-  const { data, isLoading } = useQuery({
+  const { data: all, isLoading } = useQuery({
     queryKey: ['product-picker', 'all', canCost, canWholesale],
     staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from('products')
-        .select('id,name,barcode,sku,retail_price,unit:units(name)')
+        .select('id,name,barcode,sku,retail_price,kind,unit:units(name)')
         .eq('is_active', true)
         .order('name')
         .limit(2000)
@@ -43,6 +51,7 @@ export function ProductPicker({ onPick, placeholder = 'ابحث عن منتج (�
     },
   })
 
+  const data = useMemo(() => all?.filter((p) => kinds.includes(p.kind ?? 'stock')), [all, kinds])
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase()
     if (!s) return data ?? []

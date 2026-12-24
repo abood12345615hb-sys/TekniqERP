@@ -11,6 +11,8 @@ import { PageHeader } from '@/components/shared/PageHeader'
 import { BranchSelect } from '@/components/shared/BranchSelect'
 import { StatCard } from '@/components/shared/StatCard'
 import { ProductPicker, type PickedProduct } from '@/components/shared/ProductPicker'
+import { UnitSelect } from '@/components/shared/UnitSelect'
+import { useProductUnits } from '@/hooks/useUnits'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { Modal } from '@/components/ui/Modal'
 import { Button } from '@/components/ui/Button'
@@ -25,6 +27,8 @@ export const LOSS: Record<string, [string, 'red' | 'blue' | 'purple' | 'gray']> 
   damaged: ['تالف', 'red'], tester: ['تستر', 'blue'], stolen: ['مسروق / مفقود', 'purple'], other: ['أخرى', 'gray'],
 }
 
+interface Line { id: string; name: string; unit: string | null; unitId: string | null; qty: string; kind?: string }
+
 export default function DamagedItemsPage() {
   const qc = useQueryClient()
   const { can, seesAllBranches } = usePermission()
@@ -34,8 +38,8 @@ export default function DamagedItemsPage() {
   const [to, setTo] = useState(toISODate(new Date()))
   const [open, setOpen] = useState(false)
   const [branch, setBranch] = useState(myBranch)
-  const [product, setProduct] = useState<PickedProduct | null>(null)
-  const [qty, setQty] = useState('1')
+  const [lines, setLines] = useState<Line[]>([])
+  const { byProduct } = useProductUnits()
   const [reason, setReason] = useState('')
   const [lossType, setLossType] = useState('damaged')
   const [filterType, setFilterType] = useState('')
@@ -46,7 +50,7 @@ export default function DamagedItemsPage() {
     queryKey: ['damaged', filterBranch, from, to, filterType, canCost],
     queryFn: async () => {
       let q = supabase.from('damaged_items')
-        .select('id,branch_id,product_id,qty,reason,loss_type,source_type,reported_by,damaged_at,created_at, product:products(name), branch:branches(name), reporter:profiles!reported_by(full_name)')
+        .select('id,branch_id,product_id,qty,reason,loss_type,source_type,reported_by,damaged_at,created_at, doc:waste_docs(doc_no), product:products(name), branch:branches(name), reporter:profiles!reported_by(full_name)')
         .gte('damaged_at', from).lte('damaged_at', to).order('damaged_at', { ascending: false }).limit(300)
       if (filterBranch) q = q.eq('branch_id', filterBranch)
       if (filterType) q = q.eq('loss_type', filterType)
@@ -61,18 +65,20 @@ export default function DamagedItemsPage() {
   const qtyBy = (t: string) => (data ?? []).filter((r: any) => r.loss_type === t).reduce((s: number, r: any) => s + Number(r.qty), 0)
 
   const save = async () => {
-    if (!product || !(Number(qty) > 0)) return toast.error('اختر المنتج وأدخل كمية صحيحة')
+    if (!lines.length) return toast.error('أضف منتجاً واحداً على الأقل')
+    const bad = lines.find((l) => !(Number(l.qty) > 0)); if (bad) return toast.error(`أدخل كمية ${bad.name}`)
     if (lossType === 'other' && !reason.trim()) return toast.error('اكتب سبب الصرف')
     setSaving(true)
-    const { data: res, error } = await supabase.rpc('fn_sod_insert', { p: { kind: 'loss', row: { branch_id: branch, product_id: product.id, qty: Number(qty), reason: reason || null, loss_type: lossType } } })
+    const { data: res, error } = await supabase.rpc('fn_post_waste', { p: { branch_id: branch, loss_type: lossType, reason: reason || null, items: lines.map((l) => ({ product_id: l.id, product_unit_id: l.unitId, qty: Number(l.qty) })) } })
     setSaving(false)
     if (error) return toast.error(errMsg(error))
-    if (!handlePendingApproval(res)) toast.success(`تم تسجيل «${LOSS[lossType][0]}» وخصمه من المخزون`)
-    setOpen(false); setProduct(null); setQty('1'); setReason(''); setLossType('damaged')
+    if (!handlePendingApproval(res)) toast.success(`سُجّل المستند ${(res as any).doc_no} وخُصم من المخزون`)
+    setOpen(false); setLines([]); setReason(''); setLossType('damaged')
     qc.invalidateQueries({ queryKey: ['damaged'] }); qc.invalidateQueries({ queryKey: ['stock-status'] })
   }
 
   const cols: Column<any>[] = [
+    { key: 'doc', header: 'المستند', render: (r) => <span dir="ltr" className="whitespace-nowrap text-xs">{r.doc?.doc_no ?? '—'}</span> },
     { key: 'damaged_at', header: 'التاريخ', render: (r) => fmtDate(r.damaged_at) },
     { key: 'product', header: 'المنتج', render: (r) => <b>{r.product?.name}</b> },
     { key: 'qty', header: 'الكمية', render: (r) => fmtNum(r.qty) },
@@ -87,7 +93,7 @@ export default function DamagedItemsPage() {
   return (
     <>
       <PageHeader title="التالف والفاقد" subtitle="مصروفات البضاعة: تالف، تستر، مسروق، وغيرها — تُخصم من المخزون"
-        actions={can('damaged', 'create') && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> تسجيل مصروف بضاعة</Button>} />
+        actions={can('damaged', 'create') && <Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" /> مستند تالف</Button>} />
       <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -100,13 +106,17 @@ export default function DamagedItemsPage() {
       </div>
       <DataTable columns={cols} rows={data} loading={isLoading} />
 
-      <Modal open={open} onClose={() => setOpen(false)} title="تسجيل مصروف بضاعة" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>إلغاء</Button><Button loading={saving} onClick={save}>حفظ</Button></>}>
+      <Modal open={open} onClose={() => setOpen(false)} title="مستند تالف أو فاقد" footer={<><Button variant="secondary" onClick={() => setOpen(false)}>إلغاء</Button><Button loading={saving} onClick={save}>حفظ</Button></>}>
         <div className="space-y-4">
           {seesAllBranches && <Field label="الفرع / المخزن"><BranchSelect value={branch} onChange={setBranch} /></Field>}
-          <Field label="المنتج *">
-            {product ? <div className="flex items-center justify-between rounded-xl border border-cream-400 p-2.5 text-sm"><b>{product.name}</b><button className="text-xs text-red-600" onClick={() => setProduct(null)}><Trash2 className="h-4 w-4" /></button></div>
-              : <ProductPicker onPick={setProduct} />}
-          </Field>
+          <div className="space-y-2">
+            {lines.map((l, k) => <div key={l.id} className="grid grid-cols-[1fr_auto] items-center gap-2 rounded-xl border border-cream-400 p-2.5 text-sm">
+              <div className="min-w-0"><b className="block truncate">{l.name}</b>{l.kind === 'kit' && <span className="text-xs text-stone-500">يُخصم من مكوناته</span>}</div>
+              <button type="button" aria-label={`حذف ${l.name}`} className="p-1 text-red-600" onClick={() => setLines(lines.filter((_, i) => i !== k))}><Trash2 className="h-4 w-4" /></button>
+              <div className="col-span-2 flex items-center gap-2"><Input aria-label={`كمية ${l.name}`} type="number" min={0} step="any" inputMode="decimal" placeholder="الكمية" value={l.qty} onChange={(e) => setLines(lines.map((x, i) => (i === k ? { ...x, qty: e.target.value } : x)))} /><UnitSelect units={byProduct[l.id]} baseName={l.unit} value={l.unitId} onChange={(u) => setLines(lines.map((x, i) => (i === k ? { ...x, unitId: u } : x)))} /></div>
+            </div>)}
+          </div>
+          <Field label={lines.length ? 'إضافة منتج آخر' : 'المنتجات *'}><ProductPicker kinds={['stock', 'kit']} maxHeight="max-h-40" onPick={(p: PickedProduct, u?: string) => (lines.some((l) => l.id === p.id) ? toast.info('المنتج مضاف مسبقاً') : setLines([...lines, { id: p.id, name: p.name, unit: p.unit_name ?? null, unitId: u ?? null, qty: '', kind: p.kind }]))} /></Field>
           <Field label="النوع *">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {Object.entries(LOSS).map(([k, v]) => (
@@ -115,7 +125,6 @@ export default function DamagedItemsPage() {
               ))}
             </div>
           </Field>
-          <Field label="الكمية *"><Input type="number" min={0} step="any" value={qty} onChange={(e) => setQty(e.target.value)} /></Field>
           <Field label={lossType === 'other' ? 'السبب *' : 'السبب / التفاصيل'}><Textarea value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
           <p className="text-xs text-brand-400">تُخصم الكمية من المخزون تلقائياً وتُسجَّل في الحسابات حسب النوع (تالف، تستر، مسروقات).</p>
         </div>

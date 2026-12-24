@@ -1,4 +1,4 @@
-import {
+import { Factory,
   ShoppingCart, Clock, FileText, UserPlus, HandCoins, RotateCcw, Repeat, Contact, PackagePlus, BadgePercent, Tags,
   ClipboardList, ClipboardCheck, Truck, PackageCheck, Trash2, SlidersHorizontal, Warehouse, Store, Building2, FilePlus2,
   Undo2, ArrowUpFromLine, Wallet, Banknote, FileCheck, Ticket, BadgeCheck, Landmark, Scale, Percent, TrendingUp,
@@ -64,6 +64,9 @@ export const ACTION_GROUPS: ActionGroup[] = [
     { label: 'استلام تحويل', desc: 'تأكيد الكميات المستلمة وتسجيل الفروقات', to: '/transfers', module: 'transfers', action: 'update', kind: 'create', icon: PackageCheck },
     { label: 'بدء جرد', desc: 'جرد كامل أو جزئي لموقع', to: '/inventory/counts', module: 'stock_counts', action: 'create', kind: 'create', icon: ClipboardCheck },
     { label: 'اعتماد الجرد', desc: 'ترحيل فروقات الجرد إلى المخزون والحسابات', to: '/inventory/counts', module: 'stock_counts', action: 'approve', kind: 'approve', icon: BadgeCheck },
+    { label: 'أمر تصنيع', desc: 'صرف المكونات وإدخال المنتج الجاهز', to: '/production/new', module: 'production', action: 'create', kind: 'create', icon: Factory },
+    { label: 'مكونات المنتجات', desc: 'المكونات والتكلفة وهامش الربح', to: '/production/recipes', module: 'production', action: 'view', kind: 'view', icon: ListTree },
+    { label: 'استهلاك المكونات', desc: 'لوردية أو فترة، مع التالف وفرق الجرد', to: '/production/consumption', module: 'production', action: 'view', kind: 'view', icon: Scale },
     { label: 'تسجيل تالف', desc: 'خصم أصناف تالفة بسبب موثّق', to: '/inventory/damaged', module: 'damaged', action: 'create', kind: 'create', icon: Trash2 },
     { label: 'تسوية مخزون', desc: 'أرصدة أول المدة، أو زيادة، أو عجز', to: '/inventory/adjustments', module: 'stock_adjustments', action: 'create', kind: 'create', icon: SlidersHorizontal },
     { label: 'المخزن الرئيسي', desc: 'الأرصدة والقيمة والأصناف المنخفضة', to: '/inventory/main', module: 'inventory', action: 'view', kind: 'view', icon: Warehouse },

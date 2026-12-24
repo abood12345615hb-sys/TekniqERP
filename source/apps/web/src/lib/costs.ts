@@ -5,7 +5,7 @@ import { usePermission } from '@/hooks/usePermission'
  * تكلفة الشراء محمية في الخادم: لا تُقرأ مباشرة من الجداول، بل عبر fn_costs
  * التي تُعيد التكلفة لمن يملك صلاحية «عرض تكلفة الشراء» (costs:view) وضمن فروعه فقط.
  */
-export type CostTable = 'products' | 'stock_movements' | 'sales_invoice_items' | 'stock_transfer_items' | 'damaged_items' | 'gift_issues'
+export type CostTable = 'products' | 'stock_movements' | 'sales_invoice_items' | 'stock_transfer_items' | 'damaged_items' | 'gift_issues' | 'production_orders'
 
 export async function fetchCosts(table: CostTable, ids: (string | number)[]): Promise<Record<string, number>> {
   const out: Record<string, number> = {}

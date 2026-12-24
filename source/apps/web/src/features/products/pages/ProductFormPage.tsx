@@ -1,6 +1,6 @@
 import { BUCKET_IMAGES } from '@/lib/edition'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -15,6 +15,8 @@ import { DropZone } from '@/components/ui/DropZone'
 import { HeaderSkeleton, Skeleton } from '@/components/ui/Skeleton'
 import { fetchProductPrices, useCanViewCost, useCanViewWholesale } from '@/lib/costs'
 import { prepareUpload } from '@/lib/compress'
+import { usePermission } from '@/hooks/usePermission'
+import { KIND_LABEL, type ProductKind } from '@/features/production/lib'
 import { useSuppliers } from '@/hooks/useLookups'
 import { UnitsEditor, unitsToPayload, type UnitRow } from '../components/UnitsEditor'
 
@@ -37,8 +39,15 @@ const schema = z.object({
   tax_rate_id: z.string().optional(),
   is_active: z.boolean(),
   track_expiry: z.boolean(),
+  kind: z.enum(['stock', 'kit', 'service']),
 })
 type Form = z.infer<typeof schema>
+
+const KIND_HINT: Record<ProductKind, string> = {
+  stock: 'يُشترى أو يُصنع بأمر تصنيع، وله رصيد في المخزون',
+  kit: 'بلا رصيد: البيع يخصم مكوناته مباشرة، مثل وجبة أو باقة',
+  service: 'بلا مخزون ولا مكونات، مثل تركيب أو توصيل',
+}
 
 export default function ProductFormPage() {
   const { id } = useParams()
@@ -52,7 +61,7 @@ export default function ProductFormPage() {
 
   const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
-    defaultValues: { is_active: true, track_expiry: false, cost_price: 0, wholesale_price: 0, retail_price: 0, min_stock: 0 },
+    defaultValues: { kind: 'stock', is_active: true, track_expiry: false, cost_price: 0, wholesale_price: 0, retail_price: 0, min_stock: 0 },
   })
 
   const lookups = useQuery({
@@ -72,7 +81,7 @@ export default function ProductFormPage() {
   const { data: product, isLoading } = useQuery({
     queryKey: ['product', id, canCost, canWholesale], enabled: editing,
     queryFn: async () => {
-      const { data, error } = await supabase.from('products').select('id,sku,barcode,name,category_id,unit_id,size_label,image_url,retail_price,min_stock,min_price,max_stock,supplier_id,tax_rate_id,is_active,created_at,updated_at,track_expiry').eq('id', id!).single()
+      const { data, error } = await supabase.from('products').select('id,sku,barcode,name,category_id,unit_id,size_label,image_url,retail_price,min_stock,min_price,max_stock,supplier_id,tax_rate_id,is_active,created_at,updated_at,track_expiry,kind').eq('id', id!).single()
       if (error) throw error
       const pr = canCost || canWholesale ? (await fetchProductPrices([id!]))[id!] : undefined
       const { data: us, error: ue } = await supabase.rpc('fn_product_units', { p_product: id! })
@@ -85,7 +94,7 @@ export default function ProductFormPage() {
     if (product) {
       reset({ ...product, barcode: product.barcode ?? '', size_label: product.size_label ?? '', tax_rate_id: product.tax_rate_id ?? '',
         cost_price: Number(product.cost_price), wholesale_price: Number(product.wholesale_price),
-        retail_price: Number(product.retail_price), min_stock: Number(product.min_stock), track_expiry: !!product.track_expiry,
+        kind: (product.kind ?? 'stock') as ProductKind, retail_price: Number(product.retail_price), min_stock: Number(product.min_stock), track_expiry: !!product.track_expiry,
         min_price: product.min_price == null ? '' : String(Number(product.min_price)), max_stock: product.max_stock == null ? '' : String(Number(product.max_stock)), supplier_id: product.supplier_id ?? '' })
       setUnits(product.units.map((u: any) => ({ id: u.id, name: u.name, factor: String(Number(u.factor)), barcode: u.barcode ?? '', retail_price: u.retail_price == null ? '' : String(Number(u.retail_price)),
         wholesale_price: u.wholesale_price == null ? '' : String(Number(u.wholesale_price)), is_purchase_default: u.is_purchase_default, is_wholesale_default: u.is_wholesale_default })))
@@ -103,6 +112,7 @@ export default function ProductFormPage() {
     setImageUrl(supabase.storage.from(BUCKET_IMAGES).getPublicUrl(path).data.publicUrl)
   }
 
+  const kind = watch('kind'); const { can } = usePermission(); const makes = can('production', 'view')
   const baseUnit = lookups.data?.units.find((u: any) => u.id === watch('unit_id'))?.name ?? 'حبة'
   const onSubmit = async (v: Form) => {
     const bad = units.find((u) => !u.name.trim() || !(Number(u.factor) > 0) || Number(u.factor) === 1)
@@ -115,7 +125,8 @@ export default function ProductFormPage() {
     if (!v.barcode?.trim()) delete payload.barcode
     else payload.barcode = v.barcode.trim()
     // بدون الصلاحية: لا نرسل سعر الشراء/الجملة (لا نمسحهما بصفر)
-    if (!canCost) delete payload.cost_price
+    // تكلفة المجهز عند البيع تُحسب من مكوناته، والخدمة بلا تكلفة بضاعة
+    if (!canCost || v.kind !== 'stock') delete payload.cost_price
     if (!canWholesale) delete payload.wholesale_price
     const { data: saved, error } = editing
       ? await supabase.from('products').update(payload).eq('id', id!).select('id').single()
@@ -134,7 +145,8 @@ export default function ProductFormPage() {
     qc.invalidateQueries({ queryKey: ['product', saved.id] })
     toast.success('تم حفظ المنتج')
     qc.invalidateQueries({ queryKey: ['products'] })
-    nav('/products')
+    // منتج جديد يُجهز عند البيع لا يُباع قبل تسجيل مكوناته
+    nav(v.kind === 'kit' && product?.kind !== 'kit' && can('production', 'update') ? `/production/recipes/${saved.id}` : '/products')
   }
 
   if (editing && isLoading) return <><HeaderSkeleton actions={1} /><div className="grid gap-5 lg:grid-cols-3"><div className="card space-y-4 p-5 lg:col-span-2">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="space-y-2"><Skeleton className="h-3 w-24" /><Skeleton className="h-11 w-full !rounded-xl" /></div>)}</div><div className="card p-5"><Skeleton className="h-48 w-full !rounded-2xl" /></div></div></>
@@ -152,6 +164,13 @@ export default function ProductFormPage() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="اسم المنتج *" error={errors.name?.message} className="sm:col-span-2"><Input {...register('name')} /></Field>
+          <div className="sm:col-span-2">
+            <div className="mb-1.5 text-xs font-semibold text-brand-600">نوع المنتج *</div>
+            <div role="radiogroup" aria-label="نوع المنتج" className="grid grid-cols-1 gap-2 min-[430px]:grid-cols-3">{(['stock', 'kit', 'service'] as const).filter((k) => k !== 'kit' || makes || kind === 'kit').map((k) => (
+              <label key={k} className={`flex min-h-11 cursor-pointer items-center justify-center rounded-xl border px-3 text-center text-sm font-semibold ${kind === k ? 'border-brand-600 bg-brand-50 text-brand-800' : 'border-cream-400 bg-surface text-brand-500'}`}><input type="radio" value={k} className="sr-only" {...register('kind')} />{KIND_LABEL[k]}</label>))}</div>
+            <p className="mt-1.5 text-xs text-stone-500">{KIND_HINT[kind]}</p>
+          </div>
+          {editing && makes && kind !== 'service' && <Link to={`/production/recipes/${id}`} className="text-sm font-semibold text-brand-700 underline sm:col-span-2">{kind === 'kit' ? 'مكونات المنتج وتكلفته' : 'مكونات المنتج (إن كنت تصنعه)'}</Link>}
           <Field label="التصنيف *" error={errors.category_id?.message}>
             <Select {...register('category_id')}><option value="">— اختر —</option>{L?.cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
           </Field>
@@ -167,16 +186,16 @@ export default function ProductFormPage() {
           <Field label="الضريبة">
             <Select {...register('tax_rate_id')}><option value="">افتراضي (5%)</option>{L?.taxes.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.rate}%)</option>)}</Select>
           </Field>
-          {canCost && <Field label="سعر الشراء" error={errors.cost_price?.message}><Input type="number" step="any" {...register('cost_price', { valueAsNumber: true })} /></Field>}
+          {canCost && kind === 'stock' && <Field label="سعر الشراء" error={errors.cost_price?.message}><Input type="number" step="any" {...register('cost_price', { valueAsNumber: true })} /></Field>}
           {canWholesale && <Field label="سعر الجملة" error={errors.wholesale_price?.message}><Input type="number" step="any" {...register('wholesale_price', { valueAsNumber: true })} /></Field>}
           <Field label="سعر البيع" error={errors.retail_price?.message}><Input type="number" step="any" {...register('retail_price', { valueAsNumber: true })} /></Field>
           <Field label="أقل سعر بيع مسموح" hint="فارغ = بلا حد"><Input type="number" step="any" min={0} {...register('min_price')} /></Field>
-          <Field label="الحد الأدنى للمخزون" hint="تحته يظهر المنتج في النواقص" error={errors.min_stock?.message}><Input type="number" step="any" {...register('min_stock', { valueAsNumber: true })} /></Field>
+          {kind === 'stock' && <><Field label="الحد الأدنى للمخزون" hint="تحته يظهر المنتج في النواقص" error={errors.min_stock?.message}><Input type="number" step="any" {...register('min_stock', { valueAsNumber: true })} /></Field>
           <Field label="المستوى المستهدف للمخزون" hint="يُقترح الشراء حتى هذه الكمية"><Input type="number" step="any" min={0} {...register('max_stock')} /></Field>
-          <Field label="المورد المعتاد"><Select {...register('supplier_id')}><option value="">— حسب آخر شراء —</option>{suppliers?.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
+          <Field label="المورد المعتاد"><Select {...register('supplier_id')}><option value="">— حسب آخر شراء —</option>{suppliers?.map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field></>}
           <UnitsEditor className="sm:col-span-2" baseUnit={baseUnit} units={units} onChange={setUnits} showWholesale={canWholesale} />
           <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5 accent-brand-700" {...register('is_active')} /> المنتج نشط</label>
-          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5 accent-brand-700" {...register('track_expiry')} /> يتطلب تاريخ انتهاء عند الشراء (تتبع الدفعات والصرف بالأقرب انتهاءً)</label>
+          {kind === 'stock' && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" className="h-5 w-5 accent-brand-700" {...register('track_expiry')} /> يتطلب تاريخ انتهاء عند الشراء (تتبع الدفعات والصرف بالأقرب انتهاءً)</label>}
           <div className="flex justify-end gap-2 sm:col-span-2">
             <Button variant="secondary" onClick={() => nav('/products')}>إلغاء</Button>
             <Button type="submit" loading={isSubmitting}>حفظ</Button>

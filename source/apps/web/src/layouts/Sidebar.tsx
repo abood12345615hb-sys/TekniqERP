@@ -58,7 +58,7 @@ export function Sidebar({ open, onClose }: { open: boolean; onClose: () => void 
                 <div className={clsx('grid transition-[grid-template-rows] duration-200', on ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
                   <div className={clsx('min-h-0 overflow-hidden transition-[visibility] duration-200', on ? 'visible' : 'invisible')}>
                 {items.map((i) => (
-                  <NavLink key={i.to} to={i.to} end={i.to === '/' || i.to === '/purchase-orders'} onClick={onClose}
+                  <NavLink key={i.to} to={i.to} end={i.to === '/' || i.to === '/purchase-orders' || i.to === '/production'} onClick={onClose}
                     className={({ isActive }) => clsx('group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] transition',
                       isActive ? 'bg-gradient-to-l from-gold-500/20 to-gold-500/5 font-semibold text-gold-200 shadow-[inset_0_0_0_1px_rgba(65,186,255,.22)]' : 'text-cream-300/90 hover:bg-white/5 hover:text-cream-50')}>
                     {({ isActive }) => (<>

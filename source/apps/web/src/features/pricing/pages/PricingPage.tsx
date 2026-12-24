@@ -25,7 +25,7 @@ import { exportRowsToXlsx } from '@/lib/exportXlsx'
 
 const MOVE: Record<string, string> = {
   opening: 'رصيد افتتاحي', purchase: 'توريد', purchase_return: 'مرتجع شراء', sale: 'بيع', sale_return: 'مرتجع بيع',
-  transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', count_adjustment: 'تسوية جرد', damage: 'تالف',
+  transfer_out: 'تحويل صادر', transfer_in: 'تحويل وارد', count_adjustment: 'تسوية جرد', damage: 'تالف', production_out: 'صرف للتصنيع', production_in: 'إنتاج',
   exchange_in: 'استبدال (وارد)', exchange_out: 'استبدال (صادر)', adjustment: 'تعديل',
 }
 

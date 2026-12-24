@@ -9,7 +9,7 @@ import { useProductUnits } from '@/hooks/useUnits'
 import { useDeleteRecord, useRun } from '@/hooks/useRun'
 import { fmtMoney, fmtNum } from '@/lib/formatters'
 import { PageHeader } from '@/components/shared/PageHeader'
-import { ProductPicker, type PickedProduct } from '@/components/shared/ProductPicker'
+import { ProductPicker, SELLABLE, type PickedProduct } from '@/components/shared/ProductPicker'
 import { UnitSelect } from '@/components/shared/UnitSelect'
 import { DataTable, type Column } from '@/components/data/DataTable'
 import { Modal } from '@/components/ui/Modal'
@@ -104,7 +104,7 @@ export default function PriceListsPage() {
             </div>
             <div className="mt-3 flex justify-end gap-2"><Button size="sm" variant="secondary" onClick={() => setPick(null)}>إلغاء</Button><Button size="sm" onClick={addItem}>حفظ السعر</Button></div>
           </div>
-        ) : <Field label="أضف سعراً لمنتج" className="mb-4"><ProductPicker priceField="retail_price" maxHeight="max-h-36" onPick={(p, unit) => setPick({ p, unit: unit ?? null, min_qty: '1', price: '' })} /></Field>)}
+        ) : <Field label="أضف سعراً لمنتج" className="mb-4"><ProductPicker kinds={SELLABLE} priceField="retail_price" maxHeight="max-h-36" onPick={(p, unit) => setPick({ p, unit: unit ?? null, min_qty: '1', price: '' })} /></Field>)}
         <DataTable rows={items} empty="لا أسعار محددة بعد" columns={[
           { key: 'p', header: 'المنتج', render: (r: any) => r.product?.name }, { key: 'u', header: 'الوحدة', render: unitName },
           { key: 'q', header: 'من كمية', render: (r: any) => fmtNum(r.min_qty) }, { key: 'pr', header: 'السعر', render: (r: any) => <b>{fmtMoney(r.price)}</b> },

@@ -1,5 +1,5 @@
 import type { Activity } from '@/lib/edition'
-import {
+import { Factory,
   GraduationCap, HeartPulse, Bus, UsersRound, School, NotebookPen, Award, UserPlus, Percent as Fees,
   LayoutDashboard, LayoutGrid, Package, Tags, Warehouse, Store, ClipboardList, Truck, ClipboardCheck, Trash2,
   Building2, ShoppingCart, FileText, Users, RotateCcw, Repeat, Clock, Wallet, Banknote, Landmark,
@@ -49,6 +49,11 @@ const STORE_NAV: NavGroup[] = [
     { label: 'مخزون الأونلاين', to: '/online-stock', module: 'online_stock', icon: Globe, scope: 'all' },
     { label: 'تسويات المخزون', to: '/inventory/adjustments', module: 'stock_adjustments', icon: SlidersHorizontal },
     { label: 'الدفعات والصلاحية', to: '/inventory/batches', module: 'inventory', icon: CalendarClock },
+  ] },
+  { title: 'التصنيع', items: [
+    { label: 'أوامر التصنيع', to: '/production', module: 'production', icon: Factory },
+    { label: 'المكونات والتكلفة', to: '/production/recipes', module: 'production', icon: ListTree },
+    { label: 'استهلاك المكونات', to: '/production/consumption', module: 'production', icon: Scale },
   ] },
   { title: 'المشتريات', items: [
     { label: 'الموردون', to: '/suppliers', module: 'suppliers', icon: Building2 },
